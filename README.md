@@ -14,43 +14,48 @@ Automated REST API tests for Trello Board, List, and Card workflows using Postma
 | Runtime | Node.js, Newman |
 | CI | GitHub Actions |
 | Reporting | JUnit XML |
-| Workflow Scripting | Python |
+| Workflow Scripting | Python, JavaScript |
 | Notifications | Slack Incoming Webhooks, Block Kit |
 | Version Control | Git, GitHub |
 
 ## Test Coverage
 
-| Resource | Requests | Coverage |
+| Group | Requests | Coverage |
 | --- | --- | --- |
-| Board | 6 | Create, retrieve, update, verify update, delete, verify deletion |
-| List | 6 | Create, retrieve, update, verify update, archive, verify archived state |
-| Card | 6 | Create, retrieve, update, verify update, delete, verify deletion |
-| **Total** | **18** | Resource lifecycle and state validation |
+| Positive Flow — Board | 6 | Create, retrieve, update, verify update, delete, verify deletion |
+| Positive Flow — List | 6 | Create, retrieve, update, verify update, archive, verify archived state |
+| Positive Flow — Card | 6 | Create, retrieve, update, verify update, delete, verify deletion |
+| Negative Cases | 10 | Invalid token, missing credentials, nonexistent resources, missing required parameters, malformed ID, repeated deletion |
+| Negative setup and teardown | 2 | Create and delete a private fixture board |
+| **Total** | **30** | **18 positive-flow requests, 10 negative cases, 2 fixture requests** |
 
-Assertions cover status codes, response values, resource IDs, Board–List and List–Card relationships, updated values, archived state, HTTP 404 after deletion, and response times below 2,000 ms.
+Assertions cover status codes, response values, IDs, resource relationships, persisted updates, archived state, deletion checks, error messages, and response times below 2,000 ms.
 
 ### Verified Test Results
 
-Results from the [November 17, 2026 manual GitHub Actions run](https://github.com/siyeon98/trello-api-automation/actions/runs/44047663724).
+The updated collection completed one full Postman Collection Runner execution with the following results, reported on November 22, 2026.
 
 | Metric | Result |
 | --- | --- |
+| Execution Environment | Postman Collection Runner |
 | Iterations | 1 |
-| API Requests | **18 executed, 0 failed** |
-| Assertions | **77 passed, 0 failed** |
-| Test Scripts | 36 executed, 0 failed |
-| Pre-request Scripts | 27 executed, 0 failed |
-| Test Execution Duration | 5.2 seconds |
-| Average Response Time | 269 ms |
+| API Requests | 30 |
+| Passed Assertions | **118** |
+| Failed Assertions | **0** |
 
-These figures describe this execution. Test duration excludes other workflow steps such as dependency installation and artifact upload. Results and timings may vary between runs.
+The collection defines 81 assertions for Positive Flow and 37 for Negative Cases, including the shared response-time assertion. Execution duration was not recorded. These are Postman results; the updated collection has not yet been verified in Newman or GitHub Actions.
+
+The latest checked [scheduled CI run on November 22, 2026](https://github.com/siyeon98/trello-api-automation/actions/runs/44961875331) succeeded on commit `6c08b64`, which contains the previous collection. It is not CI evidence for the updated 30-request, 118-assertion suite.
 
 ## Test Design & Implementation
 
-- Requests and assertions designed with reference to the official API documentation.
-- Pre-request scripts generate resource names and reset stored IDs before creation requests.
-- Collection variables pass resource IDs between dependent requests.
-- Ordered execution verifies resource lifecycles and final states.
+- Requests and assertions use the official API documentation as a design reference. Negative-case status codes and error messages were confirmed through actual API calls; not every error condition is specified by the documentation.
+- Positive Flow and Negative Cases use separate resource variables. Negative Cases creates its own private board for authentication checks and removes it during teardown.
+- Pre-request scripts generate identifiable names and reset stored IDs before creation. Random name suffixes do not guarantee uniqueness; returned IDs identify the resources.
+- Collection variables pass IDs and expected names between dependent requests.
+- Ordered requests verify creation, persisted updates, resource relationships, archiving, and deletion through follow-up reads.
+- Expected JSON responses are parsed once per request. Negative error responses are checked as text to handle both plain-text and JSON error bodies.
+- The normal execution path deletes test boards and the positive-flow card. Interrupted or failed runs may require manual resource cleanup. Clearing a variable does not delete a resource.
 
 ## Project Structure
 
@@ -123,7 +128,7 @@ GitHub Actions executes the Newman collection on a GitHub-hosted Ubuntu runner.
 
 Scheduled runs may start after the configured time.
 
-A [scheduled run on November 17, 2026](https://github.com/siyeon98/trello-api-automation/actions/runs/43998951532) completed successfully.
+A [scheduled run on November 22, 2026](https://github.com/siyeon98/trello-api-automation/actions/runs/44961875331) completed successfully.
 
 ### Workflow Steps
 
@@ -152,20 +157,21 @@ When JUnit XML results are available, notifications include request counts, asse
 
 If report data is unavailable, the notification includes the job result and run link. Slack delivery failures are recorded as warnings in GitHub Actions and do not fail the job. Test failures still fail the job.
 
-Successful Slack delivery has been verified, including scheduled executions.
+Successful Slack delivery has been verified.
 
 ## Known Limitations
 
 - **Test isolation** — requests rely on ordered execution and shared resource IDs.
 - **Response times** — the 2,000 ms threshold is project-defined. Trello has not been established to provide this threshold as an SLA. Network latency affects results.
-- **Coverage** — additional negative and boundary scenarios remain possible extensions.
+- **Coverage** — authentication, input-validation, and missing-resource cases are covered. Cross-user authorization and additional boundary scenarios remain outside the current scope.
 - **Cleanup** — interrupted or partially failed runs can leave test resources requiring inspection and cleanup.
 
 ## Security
 
 - Local environment files are ignored by Git.
 - CI credentials and the Slack webhook are stored in GitHub Actions Secrets.
-- CI uses `TRELLO_API_KEY`, `TRELLO_API_TOKEN`, and `SLACK_WEBHOOK_URL`.
+- Required Secrets: `TRELLO_API_KEY`, `TRELLO_API_TOKEN`, `SLACK_WEBHOOK_URL`.
+- Real credentials are not hardcoded in test code.
 - The CI environment file is generated in the runner temporary directory.
 - The JUnit XML artifact is checked for configured API Key and Token values before upload. This check detects those specific values and has limited coverage.
 - Slack messages contain summaries. Generated reports are excluded from version control.

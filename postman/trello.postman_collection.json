@@ -1,1231 +1,1531 @@
 {
   "info": {
-    "_postman_id": "62a08db5-e018-4b58-89f0-9c40783d048e",
-    "name": "Trello API",
+    "_postman_id": "2df674ab-99f1-4ad9-af06-06524d2d2c96",
+    "name": "Trello API Automation",
+    "description": "REST API test suite for the Trello Boards, Lists and Cards endpoints. Positive Flow runs a create, read, update and delete lifecycle. Negative Cases verifies authentication, missing-resource and input-validation errors. Requests run in order and share state through collection variables. Credentials and host come from the environment (base_url, key, token).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "54951345",
-    "_collection_link": "https://go.postman.co/collection/54951345-62a08db5-e018-4b58-89f0-9c40783d048e?source=collection_link"
+    "_collection_link": "https://go.postman.co/collection/54951345-2df674ab-99f1-4ad9-af06-06524d2d2c96?source=collection_link"
   },
   "item": [
     {
-      "name": "Create Board",
-      "event": [
+      "name": "Positive Flow",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "// Parse the response body\nconst jsonData = pm.response.json();\n\n// Validate HTTP Status Code\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\n// Check if the board ID exists in the response\npm.test(\"Check if id exists\", function () {\n    pm.expect(jsonData.id).to.exist;\n});\n\n// Verify that the created Board Name matches the requested name\npm.test(\"Correct Board Name\", function () {\n    pm.expect(jsonData.name).to.eql(pm.collectionVariables.get(\"boardName\"));\n});\n\n// Save the generated Board ID to collection variable for the next API\nif (pm.response.code === 200 && jsonData.id) {\n    pm.collectionVariables.set(\"boardID\", jsonData.id);\n}"
-            ]
-          }
+          "name": "POS-01 Create Board",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Clear the ID left by any previous run.\npm.collectionVariables.unset(\"boardID\");\n\n// Generate an easily identifiable name for the test data.\nconst suffix = Math.floor(Math.random() * 1000).toString().padStart(3, \"0\");\npm.collectionVariables.set(\"boardName\", `autotest-board-${suffix}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst ID_PATTERN = /^[a-f0-9]{24}$/i;\nconst body = pm.response.json();\n\n// Store the ID first so later requests still work if an assertion below fails.\nif (pm.response.code === 200 && ID_PATTERN.test(body.id)) {\n    pm.collectionVariables.set(\"boardID\", body.id);\n}\n\npm.test(\"Board ID has a valid format\", function () {\n    pm.expect(body.id).to.match(ID_PATTERN);\n});\n\npm.test(\"Board name matches the request\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"boardName\"));\n});\n\npm.test(\"Board is private\", function () {\n    pm.expect(body.prefs.permissionLevel).to.eql(\"private\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/?name={{boardName}}&prefs_permissionLevel=private&defaultLists=false&key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "{{boardName}}"
+                },
+                {
+                  "key": "prefs_permissionLevel",
+                  "value": "private"
+                },
+                {
+                  "key": "defaultLists",
+                  "value": "false"
+                },
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Creates a private board without default lists. Saves the returned board ID as boardID for subsequent requests. Verifies status 200, the ID format, the requested name, and private visibility."
+          },
+          "response": []
         },
         {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "// Clear the Board ID from the previous run\npm.collectionVariables.unset(\"boardID\");\n\n// Generate a random 3-digit number padded with leading zeros\nconst randomNum = Math.floor(Math.random() * 1000)\n  .toString()\n  .padStart(3, '0');\n\n// Save the unique board name to collection variable to prevent conflicts\npm.collectionVariables.set(\"boardName\", `myboard${randomNum}`);"
-            ]
-          }
+          "name": "POS-02 Get Created Board",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"Board is active (not closed)\", function () {\n    pm.expect(body.closed).to.eql(false);\n});\n\npm.test(\"Board ID matches the created board\", function () {\n    pm.expect(body.id).to.eql(pm.collectionVariables.get(\"boardID\"));\n});\n\npm.test(\"Board name matches the created name\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"boardName\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/{{boardID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                "{{boardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Retrieves the created board using boardID. Verifies status 200, the board's active state, and that its ID and name match the values saved during creation."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-03 Create List",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Clear the ID left by any previous run.\npm.collectionVariables.unset(\"listID\");\n\n// Generate an easily identifiable name for the test data.\nconst suffix = Math.floor(Math.random() * 1000).toString().padStart(3, \"0\");\npm.collectionVariables.set(\"listName\", `autotest-list-${suffix}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst ID_PATTERN = /^[a-f0-9]{24}$/i;\nconst body = pm.response.json();\n\n// Store the ID first so later requests still work if an assertion below fails.\nif (pm.response.code === 200 && ID_PATTERN.test(body.id)) {\n    pm.collectionVariables.set(\"listID\", body.id);\n}\n\npm.test(\"List ID has a valid format\", function () {\n    pm.expect(body.id).to.match(ID_PATTERN);\n});\n\npm.test(\"List name matches the request\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"listName\"));\n});\n\npm.test(\"List belongs to the test board\", function () {\n    pm.expect(body.idBoard).to.eql(pm.collectionVariables.get(\"boardID\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/lists?name={{listName}}&idBoard={{boardID}}&key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "lists"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "{{listName}}"
+                },
+                {
+                  "key": "idBoard",
+                  "value": "{{boardID}}"
+                },
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Creates a list on the test board. Saves the returned list ID as listID for subsequent requests. Verifies status 200, the ID format, the requested name, and the board association."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-04 Get Created List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"List is active (not closed)\", function () {\n    pm.expect(body.closed).to.eql(false);\n});\n\npm.test(\"List ID matches the created list\", function () {\n    pm.expect(body.id).to.eql(pm.collectionVariables.get(\"listID\"));\n});\n\npm.test(\"List name matches the created name\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"listName\"));\n});\n\npm.test(\"List belongs to the test board\", function () {\n    pm.expect(body.idBoard).to.eql(pm.collectionVariables.get(\"boardID\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/lists/{{listID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "lists",
+                "{{listID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Retrieves the created list using listID. Verifies status 200, the list's active state, its ID and name, and its association with the test board."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-05 Create Card",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Clear the ID left by any previous run.\npm.collectionVariables.unset(\"cardID\");\n\n// Generate an easily identifiable name for the test data.\nconst suffix = Math.floor(Math.random() * 1000).toString().padStart(3, \"0\");\npm.collectionVariables.set(\"cardName\", `autotest-card-${suffix}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst ID_PATTERN = /^[a-f0-9]{24}$/i;\nconst body = pm.response.json();\n\n// Store the ID first so later requests still work if an assertion below fails.\nif (pm.response.code === 200 && ID_PATTERN.test(body.id)) {\n    pm.collectionVariables.set(\"cardID\", body.id);\n}\n\npm.test(\"Card ID has a valid format\", function () {\n    pm.expect(body.id).to.match(ID_PATTERN);\n});\n\npm.test(\"Card name matches the request\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"cardName\"));\n});\n\npm.test(\"Card belongs to the test list\", function () {\n    pm.expect(body.idList).to.eql(pm.collectionVariables.get(\"listID\"));\n});\n\npm.test(\"Card belongs to the test board\", function () {\n    pm.expect(body.idBoard).to.eql(pm.collectionVariables.get(\"boardID\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/cards?idList={{listID}}&name={{cardName}}&key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "cards"
+              ],
+              "query": [
+                {
+                  "key": "idList",
+                  "value": "{{listID}}"
+                },
+                {
+                  "key": "name",
+                  "value": "{{cardName}}"
+                },
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Creates a card in the test list. Saves the returned card ID as cardID for subsequent requests. Verifies status 200, the ID format, the requested name, and the list and board associations."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-06 Get Created Card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"Card is active (not closed)\", function () {\n    pm.expect(body.closed).to.eql(false);\n});\n\npm.test(\"Card ID matches the created card\", function () {\n    pm.expect(body.id).to.eql(pm.collectionVariables.get(\"cardID\"));\n});\n\npm.test(\"Card name matches the created name\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"cardName\"));\n});\n\npm.test(\"Card belongs to the test list\", function () {\n    pm.expect(body.idList).to.eql(pm.collectionVariables.get(\"listID\"));\n});\n\npm.test(\"Card belongs to the test board\", function () {\n    pm.expect(body.idBoard).to.eql(pm.collectionVariables.get(\"boardID\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/cards/{{cardID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "cards",
+                "{{cardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Retrieves the created card using cardID. Verifies status 200, the card's active state, its ID and name, and its associations with the test list and board."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-07 Update Board",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Derive the updated name from the created name so test data stays traceable.\npm.collectionVariables.set(\"updatedBoardName\", `${pm.collectionVariables.get(\"boardName\")}-updated`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"Board ID matches the created board\", function () {\n    pm.expect(body.id).to.eql(pm.collectionVariables.get(\"boardID\"));\n});\n\npm.test(\"Board name is updated\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"updatedBoardName\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/{{boardID}}?key={{key}}&token={{token}}&name={{updatedBoardName}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                "{{boardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                },
+                {
+                  "key": "name",
+                  "value": "{{updatedBoardName}}"
+                }
+              ]
+            },
+            "description": "Renames the test board using updatedBoardName. Verifies status 200, that the board ID remains unchanged, and that the response contains the requested name."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-08 Get Updated Board",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"Board is active (not closed)\", function () {\n    pm.expect(body.closed).to.eql(false);\n});\n\npm.test(\"Board ID matches the created board\", function () {\n    pm.expect(body.id).to.eql(pm.collectionVariables.get(\"boardID\"));\n});\n\npm.test(\"Board name is updated\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"updatedBoardName\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/{{boardID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                "{{boardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Retrieves the board after the update to verify that the new name was persisted. Verifies status 200, the board's active state, its ID, and the updated name."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-09 Update List",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Derive the updated name from the created name so test data stays traceable.\npm.collectionVariables.set(\"updatedListName\", `${pm.collectionVariables.get(\"listName\")}-updated`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"List ID matches the created list\", function () {\n    pm.expect(body.id).to.eql(pm.collectionVariables.get(\"listID\"));\n});\n\npm.test(\"List name is updated\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"updatedListName\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/lists/{{listID}}?key={{key}}&token={{token}}&name={{updatedListName}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "lists",
+                "{{listID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                },
+                {
+                  "key": "name",
+                  "value": "{{updatedListName}}"
+                }
+              ]
+            },
+            "description": "Renames the test list using updatedListName. Verifies status 200, that the list ID remains unchanged, and that the response contains the requested name."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-10 Get Updated List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"List is active (not closed)\", function () {\n    pm.expect(body.closed).to.eql(false);\n});\n\npm.test(\"List ID matches the created list\", function () {\n    pm.expect(body.id).to.eql(pm.collectionVariables.get(\"listID\"));\n});\n\npm.test(\"List name is updated\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"updatedListName\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/lists/{{listID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "lists",
+                "{{listID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Retrieves the list after the update to verify that the new name was persisted. Verifies status 200, the list's active state, its ID, and the updated name."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-11 Update Card",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Derive the updated name from the created name so test data stays traceable.\npm.collectionVariables.set(\"updatedCardName\", `${pm.collectionVariables.get(\"cardName\")}-updated`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"Card ID matches the created card\", function () {\n    pm.expect(body.id).to.eql(pm.collectionVariables.get(\"cardID\"));\n});\n\npm.test(\"Card name is updated\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"updatedCardName\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/cards/{{cardID}}?key={{key}}&token={{token}}&name={{updatedCardName}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "cards",
+                "{{cardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                },
+                {
+                  "key": "name",
+                  "value": "{{updatedCardName}}"
+                }
+              ]
+            },
+            "description": "Renames the test card using updatedCardName. Verifies status 200, that the card ID remains unchanged, and that the response contains the requested name."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-12 Get Updated Card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"Card is active (not closed)\", function () {\n    pm.expect(body.closed).to.eql(false);\n});\n\npm.test(\"Card ID matches the created card\", function () {\n    pm.expect(body.id).to.eql(pm.collectionVariables.get(\"cardID\"));\n});\n\npm.test(\"Card name is updated\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"updatedCardName\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/cards/{{cardID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "cards",
+                "{{cardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Retrieves the card after the update to verify that the new name was persisted. Verifies status 200, the card's active state, its ID, and the updated name."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-13 Delete Card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"Response limits object is empty\", function () {\n    pm.expect(body.limits).to.be.an(\"object\").that.is.empty;\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/cards/{{cardID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "cards",
+                "{{cardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Deletes the test card using cardID. Verifies status 200 and an empty limits object in the response. Retains cardID for the subsequent deletion check in POS-14."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-14 Get Deleted Card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 404\", function () {\n    pm.response.to.have.status(404);\n});\n\npm.test(\"Response body contains \\\"The requested resource was not found.\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"the requested resource was not found.\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/cards/{{cardID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "cards",
+                "{{cardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Attempts to retrieve the deleted card using cardID. Verifies status 404 and a response containing \"The requested resource was not found.\" to confirm that the card is no longer retrievable."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-15 Archive List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"List ID matches the created list\", function () {\n    pm.expect(body.id).to.eql(pm.collectionVariables.get(\"listID\"));\n});\n\npm.test(\"List is archived\", function () {\n    pm.expect(body.closed).to.eql(true);\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/lists/{{listID}}/closed?key={{key}}&token={{token}}&value=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "lists",
+                "{{listID}}",
+                "closed"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                },
+                {
+                  "key": "value",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Archives the test list by setting closed to true. Verifies status 200, that the list ID remains unchanged, and that the response reports closed as true."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-16 Get Archived List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"List is archived\", function () {\n    pm.expect(body.closed).to.eql(true);\n});\n\npm.test(\"List ID matches the created list\", function () {\n    pm.expect(body.id).to.eql(pm.collectionVariables.get(\"listID\"));\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/lists/{{listID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "lists",
+                "{{listID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Retrieves the list after archiving to verify that the archived state was persisted. Verifies status 200, the list ID, and closed as true."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-17 Delete Board",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst body = pm.response.json();\n\npm.test(\"Response _value is null\", function () {\n    pm.expect(body._value).to.be.null;\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/{{boardID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                "{{boardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Deletes the test board using boardID. Verifies status 200 and a null _value in the response. Retains boardID for the subsequent deletion check in POS-18."
+          },
+          "response": []
+        },
+        {
+          "name": "POS-18 Get Deleted Board",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 404\", function () {\n    pm.response.to.have.status(404);\n});\n\npm.test(\"Response body contains \\\"The requested resource was not found.\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"the requested resource was not found.\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/{{boardID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                "{{boardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Attempts to retrieve the deleted board using boardID. Verifies status 404 and a response containing \"The requested resource was not found.\" to confirm that the board is no longer retrievable."
+          },
+          "response": []
         }
       ],
-      "request": {
-        "method": "POST",
-        "header": [],
-        "url": {
-          "raw": "{{base_url}}/1/boards/?name={{boardName}}&key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "boards",
-            ""
-          ],
-          "query": [
-            {
-              "key": "name",
-              "value": "{{boardName}}"
-            },
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request POST \\\n  --url 'https://api.trello.com/1/boards/?name={name}&key=APIKey&token=APIToken'"
-      },
-      "response": []
+      "description": "Lifecycle of a board, a list and a card: create, read, update, archive and delete, with a read-back after every change."
     },
     {
-      "name": "Get Created Board",
-      "event": [
+      "name": "Negative Cases",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200 OK\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Verify that the retrieved board is active",
-              "pm.test(\"Board is active and not closed\", function () {",
-              "    pm.expect(jsonData.closed).to.eql(false);",
-              "});",
-              "",
-              "// Data Integrity: Cross-check ID and Name with stored collection variables",
-              "const savedBoardID = pm.collectionVariables.get(\"boardID\");",
-              "const savedBoardName = pm.collectionVariables.get(\"boardName\");",
-              "",
-              "pm.test(\"Retrieved Board ID matches the created Board ID\", function () {",
-              "    pm.expect(jsonData.id).to.eql(savedBoardID);",
-              "});",
-              "",
-              "pm.test(\"Retrieved Board Name matches the created Board Name\", function () {",
-              "    pm.expect(jsonData.name).to.eql(savedBoardName);",
-              "});"
+          "name": "SETUP Create Private Board",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Clear the ID left by any previous run.\npm.collectionVariables.unset(\"negBoardID\");\n\n// Generate an easily identifiable name for the test data.\nconst suffix = Math.floor(Math.random() * 1000).toString().padStart(3, \"0\");\npm.collectionVariables.set(\"negBoardName\", `autotest-neg-${suffix}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\nconst ID_PATTERN = /^[a-f0-9]{24}$/i;\n\n// Setup failures may return plain text, so parse the body defensively.\nlet body = {};\ntry {\n    body = pm.response.json();\n} catch (_) {\n    // The assertions below report an unusable response.\n}\n\n// Store the ID first so Teardown can still clean up if an assertion below fails.\nif (pm.response.code === 200 && ID_PATTERN.test(body.id)) {\n    pm.collectionVariables.set(\"negBoardID\", body.id);\n}\n\npm.test(\"Board ID has a valid format\", function () {\n    pm.expect(body.id).to.match(ID_PATTERN);\n});\n\npm.test(\"Board name matches the request\", function () {\n    pm.expect(body.name).to.eql(pm.collectionVariables.get(\"negBoardName\"));\n});\n\npm.test(\"Board is private\", function () {\n    pm.expect(body.prefs.permissionLevel).to.eql(\"private\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
+            "url": {
+              "raw": "{{base_url}}/1/boards/?name={{negBoardName}}&prefs_permissionLevel=private&defaultLists=false&key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "{{negBoardName}}"
+                },
+                {
+                  "key": "prefs_permissionLevel",
+                  "value": "private"
+                },
+                {
+                  "key": "defaultLists",
+                  "value": "false"
+                },
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Creates a private board without default lists for the negative cases. Saves the returned board ID as negBoardID. Verifies status 200, the ID format, the requested name, and private visibility. The private board provides the test data for the missing-credentials scenario."
+          },
+          "response": []
         },
         {
-          "listen": "prerequest",
-          "script": {
-            "exec": [
-              ""
+          "name": "NEG-01 Get Board - Invalid Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 401\", function () {\n    pm.response.to.have.status(401);\n});\n\npm.test(\"Response body contains \\\"invalid app token\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"invalid app token\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
+            "url": {
+              "raw": "{{base_url}}/1/boards/{{negBoardID}}?key={{key}}&token=invalidtoken123",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                "{{negBoardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "invalidtoken123"
+                }
+              ]
+            },
+            "description": "Requests the test board using a valid key and an invalid token. Verifies status 401 and a response containing \"invalid app token\". The expected status and message were confirmed through an actual API call."
+          },
+          "response": []
+        },
+        {
+          "name": "NEG-02 Get Board - No Credentials",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 401\", function () {\n    pm.response.to.have.status(401);\n});\n\npm.test(\"Response body contains \\\"unauthorized permission requested\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"unauthorized permission requested\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/{{negBoardID}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                "{{negBoardID}}"
+              ]
+            },
+            "description": "Requests the private test board without a key or token. Verifies status 401 and a response containing \"unauthorized permission requested\". The expected status and message were confirmed through an actual API call."
+          },
+          "response": []
+        },
+        {
+          "name": "NEG-03 Get Board - Nonexistent ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 404\", function () {\n    pm.response.to.have.status(404);\n});\n\npm.test(\"Response body contains \\\"The requested resource was not found.\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"the requested resource was not found.\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/{{nonexistentID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                "{{nonexistentID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Requests a board using a well-formed but nonexistent ID. Verifies status 404 and a response containing \"The requested resource was not found.\". The expected status and message were confirmed through an actual API call."
+          },
+          "response": []
+        },
+        {
+          "name": "NEG-04 Get Card - Nonexistent ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 404\", function () {\n    pm.response.to.have.status(404);\n});\n\npm.test(\"Response body contains \\\"The requested resource was not found.\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"the requested resource was not found.\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/cards/{{nonexistentID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "cards",
+                "{{nonexistentID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Requests a card using a well-formed but nonexistent ID. Verifies status 404 and a response containing \"The requested resource was not found.\". The expected status and message were confirmed through an actual API call."
+          },
+          "response": []
+        },
+        {
+          "name": "NEG-05 Get List - Nonexistent ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 404\", function () {\n    pm.response.to.have.status(404);\n});\n\npm.test(\"Response body contains \\\"model not found\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"model not found\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/lists/{{nonexistentID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "lists",
+                "{{nonexistentID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Requests a list using a well-formed but nonexistent ID. Verifies status 404 and a response containing \"model not found\". The expected status and message were confirmed through an actual API call."
+          },
+          "response": []
+        },
+        {
+          "name": "NEG-06 Create Board - Missing Name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 400\", function () {\n    pm.response.to.have.status(400);\n});\n\npm.test(\"Response body contains \\\"invalid value for name\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"invalid value for name\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Attempts to create a board without the name parameter. Verifies status 400 and a response containing \"invalid value for name\". The expected status and message were confirmed through an actual API call."
+          },
+          "response": []
+        },
+        {
+          "name": "NEG-07 Create List - Missing Board ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 400\", function () {\n    pm.response.to.have.status(400);\n});\n\npm.test(\"Response body contains \\\"invalid value for idBoard\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"invalid value for idboard\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/lists?name=autotest-neg-list&key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "lists"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "autotest-neg-list"
+                },
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Attempts to create a list with a name but without the idBoard parameter. Verifies status 400 and a response containing \"invalid value for idBoard\". The expected status and message were confirmed through an actual API call."
+          },
+          "response": []
+        },
+        {
+          "name": "NEG-08 Create Card - Missing List ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 400\", function () {\n    pm.response.to.have.status(400);\n});\n\npm.test(\"Response body contains \\\"invalid value for idList\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"invalid value for idlist\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/cards?name=autotest-neg-card&key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "cards"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "autotest-neg-card"
+                },
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Attempts to create a card with a name but without the idList parameter. Verifies status 400 and a response containing \"invalid value for idList\". The expected status and message were confirmed through an actual API call."
+          },
+          "response": []
+        },
+        {
+          "name": "NEG-09 Get Board - Malformed ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 400\", function () {\n    pm.response.to.have.status(400);\n});\n\npm.test(\"Response body contains \\\"invalid id\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"invalid id\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/{{malformedID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                "{{malformedID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Requests a board using the malformed ID \"abc\". Verifies status 400 and a response containing \"invalid id\". The expected status and message were confirmed through an actual API call."
+          },
+          "response": []
+        },
+        {
+          "name": "TEARDOWN Delete Board",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/{{negBoardID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                "{{negBoardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Deletes the private board created by SETUP using negBoardID. Verifies status 200. Retains negBoardID so NEG-10 can attempt to delete the same board again."
+          },
+          "response": []
+        },
+        {
+          "name": "NEG-10 Delete Board - Already Deleted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Verify the status code before reading the response body.\npm.test(\"Status code is 404\", function () {\n    pm.response.to.have.status(404);\n});\n\npm.test(\"Response body contains \\\"The requested resource was not found.\\\"\", function () {\n    pm.expect(pm.response.text().toLowerCase()).to.include(\"the requested resource was not found.\");\n});\n\n// Clear fixture variables after confirming the board is absent.\nif (pm.response.code === 404) {\n    pm.collectionVariables.unset(\"negBoardID\");\n    pm.collectionVariables.unset(\"negBoardName\");\n}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/1/boards/{{negBoardID}}?key={{key}}&token={{token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "1",
+                "boards",
+                "{{negBoardID}}"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{key}}"
+                },
+                {
+                  "key": "token",
+                  "value": "{{token}}"
+                }
+              ]
+            },
+            "description": "Attempts to delete the board again after TEARDOWN. Verifies status 404 and a response containing \"The requested resource was not found.\". The expected status and message were confirmed through an actual API call. Clears negBoardID and negBoardName only when the response status is 404."
+          },
+          "response": []
         }
       ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{base_url}}/1/boards/{{boardID}}?key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "boards",
-            "{{boardID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request GET \\\n  --url 'https://api.trello.com/1/boards/{id}?key=APIKey&token=APIToken' \\\n  --header 'Accept: application/json'"
-      },
-      "response": []
-    },
-    {
-      "name": "Create List",
-      "event": [
-        {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "// Clear the List ID from the previous run\npm.collectionVariables.unset(\"listID\");\n\n// Generate a random 3-digit number padded with leading zeros\nconst randomNum = Math.floor(Math.random() * 1000)\n  .toString()\n  .padStart(3, '0');\n\n// Save the unique list name to collection variable to prevent conflicts\npm.collectionVariables.set(\"listName\", `mylist${randomNum}`);"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "// Parse the response body\nconst jsonData = pm.response.json();\n\n// Validate HTTP Status Code\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\n// Check if the list ID exists in the response\npm.test(\"Check if id exists\", function () {\n    pm.expect(jsonData.id).to.exist;\n});\n\n// Verify that the created List Name matches the requested name\npm.test(\"Correct List Name\", function () {\n    pm.expect(jsonData.name).to.eql(pm.collectionVariables.get(\"listName\"));\n});\n\n// Save the generated List ID to collection variable for the next API\nif (pm.response.code === 200 && jsonData.id) {\n    pm.collectionVariables.set(\"listID\", jsonData.id);\n}"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [],
-        "url": {
-          "raw": "{{base_url}}/1/lists?name={{listName}}&idBoard={{boardID}}&key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "lists"
-          ],
-          "query": [
-            {
-              "key": "name",
-              "value": "{{listName}}"
-            },
-            {
-              "key": "idBoard",
-              "value": "{{boardID}}"
-            },
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request POST \\\n  --url 'https://api.trello.com/1/lists?name={name}&idBoard=5abbe4b7ddc1b351ef961414&key=APIKey&token=APIToken'"
-      },
-      "response": []
-    },
-    {
-      "name": "Get Created List",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Check if the list is active and not closed",
-              "pm.test(\"Check if list is active\", function () {",
-              "    pm.expect(jsonData.closed).to.eql(false);",
-              "});",
-              "",
-              "// Verify that the retrieved List ID matches the created List ID",
-              "pm.test(\"Correct List ID\", function () {",
-              "    pm.expect(jsonData.id).to.eql(pm.collectionVariables.get(\"listID\"));",
-              "});",
-              "",
-              "// Verify that the retrieved List Name matches the created List Name",
-              "pm.test(\"Correct List Name\", function () {",
-              "    pm.expect(jsonData.name).to.eql(pm.collectionVariables.get(\"listName\"));",
-              "});",
-              "",
-              "// Verify that the list belongs to the correct Board ID",
-              "pm.test(\"Correct Board ID association\", function () {",
-              "    pm.expect(jsonData.idBoard).to.eql(pm.collectionVariables.get(\"boardID\"));",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        },
-        {
-          "listen": "prerequest",
-          "script": {
-            "packages": {},
-            "type": "text/javascript"
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{base_url}}/1/lists/{{listID}}?key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "lists",
-            "{{listID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request GET \\\n  --url 'https://api.trello.com/1/lists/{id}?key=APIKey&token=APIToken'"
-      },
-      "response": []
-    },
-    {
-      "name": "Create Card",
-      "event": [
-        {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "// Clear the Card ID from the previous run\npm.collectionVariables.unset(\"cardID\");\n\n// Generate a random 3-digit number padded with leading zeros\nconst randomNum = Math.floor(Math.random() * 1000)\n  .toString()\n  .padStart(3, '0');\n\n// Save the unique card name to collection variable to prevent conflicts\npm.collectionVariables.set(\"cardName\", `mycard${randomNum}`);"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "// Parse the response body\nconst jsonData = pm.response.json();\n\n// Validate HTTP Status Code\npm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\n// Check if the card ID exists in the response\npm.test(\"Check if id exists\", function () {\n    pm.expect(jsonData.id).to.exist;\n});\n\n// Verify that the created Card Name matches the requested name\npm.test(\"Correct Card Name\", function () {\n    pm.expect(jsonData.name).to.eql(pm.collectionVariables.get(\"cardName\"));\n});\n\n// Save the generated Card ID to collection variable for the next API\nif (pm.response.code === 200 && jsonData.id) {\n    pm.collectionVariables.set(\"cardID\", jsonData.id);\n}"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{base_url}}/1/cards?idList={{listID}}&key={{key}}&token={{token}}&name={{cardName}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "cards"
-          ],
-          "query": [
-            {
-              "key": "idList",
-              "value": "{{listID}}"
-            },
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            },
-            {
-              "key": "name",
-              "value": "{{cardName}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request POST \\\n  --url 'https://api.trello.com/1/cards?idList=5abbe4b7ddc1b351ef961414&key=APIKey&token=APIToken' \\\n  --header 'Accept: application/json'"
-      },
-      "response": []
-    },
-    {
-      "name": "Get Created Card",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Check if the card is active and not closed",
-              "pm.test(\"Check if card is active\", function () {",
-              "    pm.expect(jsonData.closed).to.eql(false);",
-              "});",
-              "",
-              "// Verify that the retrieved Card ID matches the created Card ID",
-              "pm.test(\"Correct Card ID\", function () {",
-              "    pm.expect(jsonData.id).to.eql(pm.collectionVariables.get(\"cardID\"));",
-              "});",
-              "",
-              "// Verify that the retrieved Card Name matches the created Card Name",
-              "pm.test(\"Correct Card Name\", function () {",
-              "    pm.expect(jsonData.name).to.eql(pm.collectionVariables.get(\"cardName\"));",
-              "});",
-              "",
-              "// Verify that the card belongs to the correct List ID",
-              "pm.test(\"Correct List ID association\", function () {",
-              "    pm.expect(jsonData.idList).to.eql(pm.collectionVariables.get(\"listID\"));",
-              "});",
-              "",
-              "// Verify that the card belongs to the correct Board ID",
-              "pm.test(\"Correct Board ID association\", function () {",
-              "    pm.expect(jsonData.idBoard).to.eql(pm.collectionVariables.get(\"boardID\"));",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        },
-        {
-          "listen": "prerequest",
-          "script": {
-            "packages": {},
-            "type": "text/javascript"
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{base_url}}/1/cards/{{cardID}}?key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "cards",
-            "{{cardID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request GET \\\n  --url 'https://api.trello.com/1/cards/{id}?key=APIKey&token=APIToken' \\\n  --header 'Accept: application/json'"
-      },
-      "response": []
-    },
-    {
-      "name": "Update Board",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Check if the board ID exists in the response",
-              "pm.test(\"Check if id exists\", function () {",
-              "    pm.expect(jsonData.id).to.exist;",
-              "});",
-              "",
-              "// Verify that the updated Board Name matches the expected name",
-              "pm.test(\"Correct Board Name\", function () {",
-              "    pm.expect(jsonData.name).to.eql(\"updated board name\");",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        },
-        {
-          "listen": "prerequest",
-          "script": {
-            "exec": [
-              ""
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "PUT",
-        "header": [],
-        "url": {
-          "raw": "{{base_url}}/1/boards/{{boardID}}?key={{key}}&token={{token}}&name=updated board name",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "boards",
-            "{{boardID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            },
-            {
-              "key": "name",
-              "value": "updated board name"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request PUT \\\n  --url 'https://api.trello.com/1/boards/{id}?key=APIKey&token=APIToken'"
-      },
-      "response": []
-    },
-    {
-      "name": "Get Updated Board",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code first (Fail-fast principle)",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Check if the board is active and not closed",
-              "pm.test(\"Check if board is active\", function () {",
-              "    pm.expect(jsonData.closed).to.eql(false);",
-              "});",
-              "",
-              "// Verify that the retrieved Board ID matches the created Board ID",
-              "pm.test(\"Correct Board ID\", function () {",
-              "    pm.expect(jsonData.id).to.eql(pm.collectionVariables.get(\"boardID\"));",
-              "});",
-              "",
-              "// Verify that the retrieved Board Name reflects the updated name",
-              "pm.test(\"Correct Board Name\", function () {",
-              "    pm.expect(jsonData.name).to.eql(\"updated board name\");",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        },
-        {
-          "listen": "prerequest",
-          "script": {
-            "exec": [
-              ""
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{base_url}}/1/boards/{{boardID}}?key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "boards",
-            "{{boardID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request GET \\\n  --url 'https://api.trello.com/1/boards/{id}?key=APIKey&token=APIToken' \\\n  --header 'Accept: application/json'"
-      },
-      "response": []
-    },
-    {
-      "name": "Update List",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Check if the list ID exists in the response",
-              "pm.test(\"Check if id exists\", function () {",
-              "    pm.expect(jsonData.id).to.exist;",
-              "});",
-              "",
-              "// Verify that the updated List Name matches the expected name",
-              "pm.test(\"Correct List Name\", function () {",
-              "    pm.expect(jsonData.name).to.eql(\"updated list name\");",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "PUT",
-        "header": [],
-        "url": {
-          "raw": "{{base_url}}/1/lists/{{listID}}?key={{key}}&token={{token}}&name=updated list name",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "lists",
-            "{{listID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            },
-            {
-              "key": "name",
-              "value": "updated list name"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request PUT \\\n  --url 'https://api.trello.com/1/lists/{id}?key=APIKey&token=APIToken'"
-      },
-      "response": []
-    },
-    {
-      "name": "Get Updated List",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Check if the list is active and not closed",
-              "pm.test(\"Check if list is active\", function () {",
-              "    pm.expect(jsonData.closed).to.eql(false);",
-              "});",
-              "",
-              "// Verify that the retrieved List ID matches the created List ID",
-              "pm.test(\"Correct List ID\", function () {",
-              "    pm.expect(jsonData.id).to.eql(pm.collectionVariables.get(\"listID\"));",
-              "});",
-              "",
-              "// Verify that the retrieved List Name reflects the updated name",
-              "pm.test(\"Correct List Name\", function () {",
-              "    pm.expect(jsonData.name).to.eql(\"updated list name\");",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{base_url}}/1/lists/{{listID}}?key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "lists",
-            "{{listID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request GET \\\n  --url 'https://api.trello.com/1/boards/{id}?key=APIKey&token=APIToken' \\\n  --header 'Accept: application/json'"
-      },
-      "response": []
-    },
-    {
-      "name": "Update Card",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Check if the card ID exists in the response",
-              "pm.test(\"Check if id exists\", function () {",
-              "    pm.expect(jsonData.id).to.exist;",
-              "});",
-              "",
-              "// Verify that the updated Card Name matches the expected name",
-              "pm.test(\"Correct Card Name\", function () {",
-              "    pm.expect(jsonData.name).to.eql(\"updated card name\");",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        },
-        {
-          "listen": "prerequest",
-          "script": {
-            "exec": [
-              ""
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{base_url}}/1/cards/{{cardID}}?key={{key}}&token={{token}}&name=updated card name",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "cards",
-            "{{cardID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            },
-            {
-              "key": "name",
-              "value": "updated card name"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request PUT \\\n  --url 'https://api.trello.com/1/cards/{id}?key=APIKey&token=APIToken' \\\n  --header 'Accept: application/json'"
-      },
-      "response": []
-    },
-    {
-      "name": "Get Updated Card",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Check if the card is active and not closed",
-              "pm.test(\"Check if card is active\", function () {",
-              "    pm.expect(jsonData.closed).to.eql(false);",
-              "});",
-              "",
-              "// Verify that the retrieved Card ID matches the created Card ID",
-              "pm.test(\"Correct Card ID\", function () {",
-              "    pm.expect(jsonData.id).to.eql(pm.collectionVariables.get(\"cardID\"));",
-              "});",
-              "",
-              "// Verify that the retrieved Card Name reflects the updated name",
-              "pm.test(\"Correct Card Name\", function () {",
-              "    pm.expect(jsonData.name).to.eql(\"updated card name\");",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{base_url}}/1/cards/{{cardID}}?key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "cards",
-            "{{cardID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request GET \\\n  --url 'https://api.trello.com/1/boards/{id}?key=APIKey&token=APIToken' \\\n  --header 'Accept: application/json'"
-      },
-      "response": []
-    },
-    {
-      "name": "Delete Card",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Verify that the limits key returns an empty object upon successful deletion",
-              "pm.test(\"Check if limits object is empty\", function () {",
-              "    pm.expect(jsonData.limits).to.be.an('object').that.is.empty;",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": {
-          "raw": "{{base_url}}/1/cards/{{cardID}}?key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "cards",
-            "{{cardID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request DELETE \\\n  --url 'https://api.trello.com/1/cards/{id}?key=APIKey&token=APIToken'"
-      },
-      "response": []
-    },
-    {
-      "name": "Get Deleted Card",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Validate HTTP Status Code (Expect 404 Not Found for deleted resource)",
-              "pm.test(\"Status code is 404\", function () {",
-              "    pm.response.to.have.status(404);",
-              "});",
-              "",
-              "// Verify the error message matches the expected resource not found text",
-              "pm.test(\"Correct Error Message\", function () {",
-              "    pm.expect(pm.response.text()).to.include(\"The requested resource was not found.\");",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{base_url}}/1/cards/{{cardID}}?key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "cards",
-            "{{cardID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request GET \\\n  --url 'https://api.trello.com/1/boards/{id}?key=APIKey&token=APIToken' \\\n  --header 'Accept: application/json'"
-      },
-      "response": []
-    },
-    {
-      "name": "Archive List",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Check if the list ID exists in the response",
-              "pm.test(\"Check if id exists\", function () {",
-              "    pm.expect(jsonData.id).to.exist;",
-              "});",
-              "",
-              "// Verify that the list has been successfully archived (closed: true)",
-              "pm.test(\"Check if list is archived\", function () {",
-              "    pm.expect(jsonData.closed).to.eql(true);",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "PUT",
-        "header": [],
-        "url": {
-          "raw": "{{base_url}}/1/lists/{{listID}}/closed?key={{key}}&token={{token}}&value=true",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "lists",
-            "{{listID}}",
-            "closed"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            },
-            {
-              "key": "value",
-              "value": "true"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request PUT \\\n  --url 'https://api.trello.com/1/lists/{id}/closed?key=APIKey&token=APIToken'"
-      },
-      "response": []
-    },
-    {
-      "name": "Get Archived List",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Check if the list remains archived (closed: true)",
-              "pm.test(\"Check if list is archived\", function () {",
-              "    pm.expect(jsonData.closed).to.eql(true);",
-              "});",
-              "",
-              "// Verify that the retrieved List ID matches the created List ID",
-              "pm.test(\"Correct List ID\", function () {",
-              "    pm.expect(jsonData.id).to.eql(pm.collectionVariables.get(\"listID\"));",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{base_url}}/1/lists/{{listID}}?key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "lists",
-            "{{listID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request GET \\\n  --url 'https://api.trello.com/1/boards/{id}?key=APIKey&token=APIToken' \\\n  --header 'Accept: application/json'"
-      },
-      "response": []
-    },
-    {
-      "name": "Delete Board",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Parse the response body",
-              "const jsonData = pm.response.json();",
-              "",
-              "// Validate HTTP Status Code",
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "// Verify that the _value key returns null upon successful deletion",
-              "pm.test(\"Check if board deletion value is null\", function () {",
-              "    pm.expect(jsonData._value).to.be.null;",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": {
-          "raw": "{{base_url}}/1/boards/{{boardID}}?key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "boards",
-            "{{boardID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request DELETE \\\n  --url 'https://api.trello.com/1/boards/{id}?key=APIKey&token=APIToken'"
-      },
-      "response": []
-    },
-    {
-      "name": "Get Deleted Board",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "// Validate HTTP Status Code (Expect 404 Not Found for deleted resource)",
-              "pm.test(\"Status code is 404\", function () {",
-              "    pm.response.to.have.status(404);",
-              "});",
-              "",
-              "// Verify the error message matches the expected resource not found text",
-              "pm.test(\"Correct Error Message\", function () {",
-              "    pm.expect(pm.response.text()).to.include(\"The requested resource was not found.\");",
-              "});"
-            ],
-            "type": "text/javascript",
-            "packages": {},
-            "requests": {}
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{base_url}}/1/boards/{{boardID}}?key={{key}}&token={{token}}",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "1",
-            "boards",
-            "{{boardID}}"
-          ],
-          "query": [
-            {
-              "key": "key",
-              "value": "{{key}}"
-            },
-            {
-              "key": "token",
-              "value": "{{token}}"
-            }
-          ]
-        },
-        "description": "Generated from cURL: curl --request GET \\\n  --url 'https://api.trello.com/1/boards/{id}?key=APIKey&token=APIToken' \\\n  --header 'Accept: application/json'"
-      },
-      "response": []
+      "description": "Error handling for authentication, missing resources, required parameters and malformed IDs. SETUP and TEARDOWN manage a dedicated private fixture board."
     }
   ],
   "event": [
     {
-      "listen": "prerequest",
-      "script": {
-        "exec": [
-          "console.log(pm.environment.name)"
-        ],
-        "type": "text/javascript"
-      }
-    },
-    {
       "listen": "test",
       "script": {
+        "type": "text/javascript",
         "exec": [
+          "// Applies to every request in the collection.",
           "pm.test(\"Response time is less than 2000ms\", function () {",
           "    pm.expect(pm.response.responseTime).to.be.below(2000);",
           "});"
-        ],
-        "type": "text/javascript"
+        ]
       }
     }
   ],
@@ -1239,11 +1539,19 @@
       "value": ""
     },
     {
+      "key": "updatedBoardName",
+      "value": ""
+    },
+    {
       "key": "listName",
       "value": ""
     },
     {
       "key": "listID",
+      "value": ""
+    },
+    {
+      "key": "updatedListName",
       "value": ""
     },
     {
@@ -1253,6 +1561,18 @@
     {
       "key": "cardID",
       "value": ""
+    },
+    {
+      "key": "updatedCardName",
+      "value": ""
+    },
+    {
+      "key": "nonexistentID",
+      "value": "000000000000000000000000"
+    },
+    {
+      "key": "malformedID",
+      "value": "abc"
     }
   ]
 }
